@@ -10,7 +10,7 @@
     --focus-bg2: #d96a4f;
     --break-bg: #2e7d6b;
     --break-bg2: #4fa392;
-    --panel: rgba(0, 0, 0, 0.22);
+    --panel-edge: rgba(120, 230, 245, 0.30);
     --text: #fff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -23,20 +23,36 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
+    background: #060a18 url("focus-bg.png") center / cover no-repeat fixed;
+  }
+  /* Phase tint over the photo. Focus stays neutral so the photo reads true;
+     break gets a faint cool wash as the only phase cue on the backdrop. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
     transition: background 0.6s ease;
-    background: linear-gradient(135deg, var(--focus-bg), var(--focus-bg2));
+    background: transparent;
   }
-  body.break {
-    background: linear-gradient(135deg, var(--break-bg), var(--break-bg2));
+  body.break::before {
+    background: linear-gradient(135deg,
+      rgba(46, 125, 107, 0.18),
+      rgba(79, 163, 146, 0.14));
   }
+  .card { position: relative; z-index: 1; }
   .card {
     width: 100%;
     max-width: 460px;
-    background: var(--panel);
-    backdrop-filter: blur(6px);
+    background: linear-gradient(160deg,
+      rgba(34, 132, 150, 0.42),
+      rgba(8, 58, 74, 0.36));
+    backdrop-filter: blur(10px) saturate(140%);
+    border: 1px solid var(--panel-edge);
     border-radius: 24px;
     padding: 32px 28px 28px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(180, 245, 255, 0.22);
     text-align: center;
   }
   .phase-label {
