@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Timer</title>
+<style>
+  :root {
+    --focus-bg: #b3402e;
+    --focus-bg2: #d96a4f;
+    --break-bg: #2e7d6b;
+    --break-bg2: #4fa392;
+    --panel: rgba(0, 0, 0, 0.22);
+    --text: #fff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    transition: background 0.6s ease;
+    background: linear-gradient(135deg, var(--focus-bg), var(--focus-bg2));
+  }
+  body.break {
+    background: linear-gradient(135deg, var(--break-bg), var(--break-bg2));
+  }
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--panel);
+    backdrop-filter: blur(6px);
+    border-radius: 24px;
+    padding: 32px 28px 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    text-align: center;
+  }
+  .phase-label {
+    font-size: 0.95rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    opacity: 0.85;
+    margin-bottom: 8px;
+  }
+  .time {
+    font-size: clamp(4.5rem, 22vw, 7rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    margin: 6px 0 18px;
+  }
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  button {
+    font: inherit;
+    font-weight: 600;
+    color: var(--text);
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.12);
+    padding: 12px 20px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.2s ease, opacity 0.2s ease;
+    min-width: 90px;
+  }
+  button:hover { background: rgba(255, 255, 255, 0.24); }
+  button:active { transform: scale(0.96); }
+  button.primary {
+    background: #fff;
+    color: #1d1d1d;
+    border-color: #fff;
+  }
+  button.toggle-on {
+    background: #ffe66d;
+    color: #1d1d1d;
+    border-color: #ffe66d;
+  }
+  .settings {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.9;
+  }
+  .field input {
+    width: 92px;
+    text-align: center;
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .field input:focus { outline: 2px solid #fff; }
+  .autorow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .count {
+    font-size: 0.85rem;
+    opacity: 0.8;
+    margin-top: 4px;
+  }
+  .alarm-banner {
+    display: none;
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.3);
+    animation: pulse 0.8s ease-in-out infinite;
+  }
+  .alarm-banner.show { display: block; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+  .music {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .music-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .music-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .music-row input::placeholder { color: rgba(255, 255, 255, 0.6); }
+  .music-error { font-size: 0.74rem; color: #ffd9cb; min-height: 1.1em; margin-bottom: 6px; }
+  .music-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .vol {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    opacity: 0.9;
+  }
+  .vol input[type="range"] { width: 110px; accent-color: #fff; }
+  button.small { min-width: 0; padding: 10px 16px; font-size: 0.85rem; }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    padding-bottom: 56.25%;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-top: 6px;
+    display: none;
+  }
+  .video-wrap.show { display: block; }
+  .video-wrap #ytplayer {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    border: 0;
+  }
+  .hint { font-size: 0.72rem; opacity: 0.6; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="phase-label" id="phaseLabel">Focus</div>
+    <div class="time" id="timeDisplay">30:00</div>
+
+    <div class="controls">
+      <button class="primary" id="startPauseBtn">Start</button>
+      <button id="resetBtn">Reset</button>
+      <button id="skipBtn">Skip</button>
+    </div>
+
+    <div class="settings">
+      <label class="field">
+        Focus (min)
+        <input type="number" id="focusInput" min="1" max="180" value="30">
+      </label>
+      <label class="field">
+        Break (min)
+        <input type="number" id="breakInput" min="1" max="120" value="5">
+      </label>
+    </div>
+
+    <div class="autorow">
+      <button id="autoBtn">Auto-run: Off</button>
+    </div>
+
+    <div class="count" id="sessionCount">Focus sessions completed: 0</div>
+
+    <div class="alarm-banner" id="alarmBanner">
+      <div style="margin-bottom:10px;font-weight:600;">⏰ Time's up!</div>
+      <button class="primary" id="stopAlarmBtn">Stop Alarm</button>
+    </div>
+
+    <div class="music">
+      <div class="music-row">
+        <input type="text" id="musicUrl" placeholder="Paste a YouTube video or playlist URL">
+        <button class="small" id="loadMusicBtn">Load</button>
+      </div>
+      <div class="music-error" id="musicError"></div>
+      <div class="music-controls">
+        <button id="playMusicBtn">▶ Play Music</button>
+        <label class="vol">🔊
+          <input type="range" id="volSlider" min="0" max="100" value="60">
+        </label>
+        <button class="small" id="toggleVideoBtn">Show video</button>
+      </div>
+      <div class="video-wrap" id="videoWrap">
+        <div id="ytplayer"></div>
+      </div>
+    </div>
+
+    <div class="hint">
+      Tip: turn Auto-run on to loop Focus → Break → Focus hands-free.
+      Music volume lowers during breaks. Your settings are saved automatically.
+    </div>
+  </div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---- Elements ----
+  var phaseLabel = document.getElementById("phaseLabel");
+  var timeDisplay = document.getElementById("timeDisplay");
+  var startPauseBtn = document.getElementById("startPauseBtn");
+  var resetBtn = document.getElementById("resetBtn");
+  var skipBtn = document.getElementById("skipBtn");
+  var focusInput = document.getElementById("focusInput");
+  var breakInput = document.getElementById("breakInput");
+  var autoBtn = document.getElementById("autoBtn");
+  var sessionCount = document.getElementById("sessionCount");
+  var alarmBanner = document.getElementById("alarmBanner");
+  var stopAlarmBtn = document.getElementById("stopAlarmBtn");
+  var musicUrl = document.getElementById("musicUrl");
+  var loadMusicBtn = document.getElementById("loadMusicBtn");
+  var musicError = document.getElementById("musicError");
+  var playMusicBtn = document.getElementById("playMusicBtn");
+  var volSlider = document.getElementById("volSlider");
+  var toggleVideoBtn = document.getElementById("toggleVideoBtn");
+  var videoWrap = document.getElementById("videoWrap");
+
+  // ---- State ----
+  var phase = "focus";          // 'focus' | 'break'
+  var running = false;
+  var autoRun = false;
+  var remaining = 0;            // seconds left
+  var targetEnd = 0;            // Date.now() timestamp when current phase ends
+  var tickId = null;
+  var completedSessions = 0;
+
+  // ---- Music state ----
+  var player = null;
+  var playerReady = false;
+  var musicPlaying = false;
+  var currentParsed = null;     // {type:'video'|'playlist', id}
+  var pendingLoad = null;       // {parsed, play} queued until the player is ready
+  var DEFAULT_VIDEO = "jfKfPfyJRdk"; // Lofi Girl 24/7 live stream
+
+  // ---- Persistence ----
+  function loadSettings() {
+    try {
+      var f = localStorage.getItem("pomo_focus");
+      var b = localStorage.getItem("pomo_break");
+      var a = localStorage.getItem("pomo_auto");
+      if (f) focusInput.value = f;
+      if (b) breakInput.value = b;
+      if (a === "true") { autoRun = true; }
+    } catch (e) {}
+  }
+  function saveSettings() {
+    try {
+      localStorage.setItem("pomo_focus", focusInput.value);
+      localStorage.setItem("pomo_break", breakInput.value);
+      localStorage.setItem("pomo_auto", autoRun ? "true" : "false");
+    } catch (e) {}
+  }
+
+  // ---- Helpers ----
+  function phaseMinutes(p) {
+    var val = parseInt((p === "focus" ? focusInput.value : breakInput.value), 10);
+    if (isNaN(val) || val < 1) val = 1;
+    return val;
+  }
+  function fmt(totalSeconds) {
+    var s = Math.max(0, Math.round(totalSeconds));
+    var m = Math.floor(s / 60);
+    var sec = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec;
+  }
+  function render() {
+    timeDisplay.textContent = fmt(remaining);
+    phaseLabel.textContent = phase === "focus" ? "Focus" : "Break";
+    document.body.classList.toggle("break", phase === "break");
+    document.title = fmt(remaining) + " - " + (phase === "focus" ? "Focus" : "Break");
+    startPauseBtn.textContent = running ? "Pause" : "Start";
+    autoBtn.textContent = "Auto-run: " + (autoRun ? "On" : "Off");
+    autoBtn.classList.toggle("toggle-on", autoRun);
+    sessionCount.textContent = "Focus sessions completed: " + completedSessions;
+  }
+
+  // ---- Web Audio alarm ----
+  var audioCtx = null;
+  var alarmLoopId = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function beep(freq, startOffset, duration) {
+    if (!audioCtx) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    var t = audioCtx.currentTime + startOffset;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.02);
+  }
+  function playAlarmOnce() {
+    ensureAudio();
+    // three rising beeps
+    beep(660, 0, 0.18);
+    beep(880, 0.25, 0.18);
+    beep(1046, 0.5, 0.3);
+  }
+  function startAlarmLoop(maxCycles) {
+    var cycles = 0;
+    playAlarmOnce();
+    cycles++;
+    stopAlarmLoop();
+    alarmLoopId = setInterval(function () {
+      if (maxCycles && cycles >= maxCycles) {
+        stopAlarmLoop();
+        return;
+      }
+      playAlarmOnce();
+      cycles++;
+    }, 1200);
+  }
+  function stopAlarmLoop() {
+    if (alarmLoopId) { clearInterval(alarmLoopId); alarmLoopId = null; }
+  }
+
+  // ---- Timer engine ----
+  function startTicking() {
+    stopTicking();
+    tickId = setInterval(onTick, 250);
+  }
+  function stopTicking() {
+    if (tickId) { clearInterval(tickId); tickId = null; }
+  }
+  function onTick() {
+    remaining = (targetEnd - Date.now()) / 1000;
+    if (remaining <= 0) {
+      remaining = 0;
+      render();
+      handlePhaseEnd();
+      return;
+    }
+    render();
+  }
+
+  function start() {
+    if (running) return;
+    ensureAudio(); // unlock audio on the user gesture
+    if (remaining <= 0) remaining = phaseMinutes(phase) * 60;
+    targetEnd = Date.now() + remaining * 1000;
+    running = true;
+    startTicking();
+    render();
+  }
+  function pause() {
+    if (!running) return;
+    remaining = (targetEnd - Date.now()) / 1000;
+    running = false;
+    stopTicking();
+    render();
+  }
+  function reset() {
+    running = false;
+    stopTicking();
+    dismissAlarm();
+    remaining = phaseMinutes(phase) * 60;
+    render();
+  }
+
+  function switchPhase() {
+    phase = phase === "focus" ? "break" : "focus";
+    remaining = phaseMinutes(phase) * 60;
+    applyMusicVolumeForPhase();
+  }
+
+  function handlePhaseEnd() {
+    running = false;
+    stopTicking();
+    if (phase === "focus") completedSessions++;
+
+    if (autoRun) {
+      // ring briefly, then auto-continue to the next phase
+      startAlarmLoop(3);
+      switchPhase();
+      targetEnd = Date.now() + remaining * 1000;
+      running = true;
+      startTicking();
+      render();
+    } else {
+      // ring until dismissed; wait for the user
+      showAlarm();
+      startAlarmLoop(0);
+      render();
+    }
+  }
+
+  function showAlarm() { alarmBanner.classList.add("show"); }
+  function dismissAlarm() {
+    alarmBanner.classList.remove("show");
+    stopAlarmLoop();
+  }
+
+  // After dismissing a non-auto alarm, move to the next phase (stopped).
+  function dismissAndAdvance() {
+    dismissAlarm();
+    switchPhase();
+    render();
+  }
+
+  // ---- Events ----
+  startPauseBtn.addEventListener("click", function () {
+    if (running) pause(); else start();
+  });
+  resetBtn.addEventListener("click", reset);
+  skipBtn.addEventListener("click", function () {
+    dismissAlarm();
+    var wasRunning = running;
+    running = false;
+    stopTicking();
+    switchPhase();
+    if (wasRunning || autoRun) { start(); } else { render(); }
+  });
+  autoBtn.addEventListener("click", function () {
+    autoRun = !autoRun;
+    saveSettings();
+    render();
+  });
+  stopAlarmBtn.addEventListener("click", dismissAndAdvance);
+
+  function onDurationChange(which) {
+    saveSettings();
+    // If the changed phase is the current one and not running, reflect it live.
+    if (!running && phase === which) {
+      remaining = phaseMinutes(phase) * 60;
+    }
+    render();
+  }
+  focusInput.addEventListener("input", function () { onDurationChange("focus"); });
+  breakInput.addEventListener("input", function () { onDurationChange("break"); });
+
+  // ---- YouTube music ----
+  function parseYouTube(url) {
+    if (!url) return null;
+    url = url.trim();
+    var listMatch = url.match(/[?&]list=([A-Za-z0-9_-]+)/);
+    if (listMatch) return { type: "playlist", id: listMatch[1] };
+    var idMatch =
+      url.match(/[?&]v=([A-Za-z0-9_-]{11})/) ||
+      url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ||
+      url.match(/\/embed\/([A-Za-z0-9_-]{11})/) ||
+      url.match(/\/shorts\/([A-Za-z0-9_-]{11})/);
+    if (idMatch) return { type: "video", id: idMatch[1] };
+    if (/^[A-Za-z0-9_-]{11}$/.test(url)) return { type: "video", id: url };
+    return null;
+  }
+
+  function targetVolume() {
+    var base = parseInt(volSlider.value, 10);
+    if (isNaN(base)) base = 0;
+    // duck to ~35% during breaks, full volume on focus
+    return phase === "break" ? Math.round(base * 0.35) : base;
+  }
+  function applyMusicVolumeForPhase() {
+    if (playerReady && player && player.setVolume) player.setVolume(targetVolume());
+  }
+
+  function doLoad(parsed, play) {
+    if (!parsed) return;
+    currentParsed = parsed;
+    if (!playerReady || !player) { pendingLoad = { parsed: parsed, play: play }; return; }
+    if (parsed.type === "playlist") {
+      if (play) player.loadPlaylist({ list: parsed.id, listType: "playlist" });
+      else player.cuePlaylist({ list: parsed.id, listType: "playlist" });
+      if (player.setLoop) player.setLoop(true);
+    } else {
+      if (play) player.loadVideoById(parsed.id);
+      else player.cueVideoById(parsed.id);
+    }
+    if (play) musicPlaying = true;
+    applyMusicVolumeForPhase();
+    updateMusicUI();
+  }
+
+  function loadFromInput() {
+    var parsed = parseYouTube(musicUrl.value);
+    if (!parsed) {
+      musicError.textContent = "Couldn't read that link. Paste a YouTube video or playlist URL.";
+      return;
+    }
+    musicError.textContent = "";
+    ensureAudio();
+    try { localStorage.setItem("pomo_music_url", musicUrl.value.trim()); } catch (e) {}
+    doLoad(parsed, true);
+  }
+
+  function toggleMusic() {
+    if (!playerReady || !player) return;
+    ensureAudio();
+    if (musicPlaying) { player.pauseVideo(); musicPlaying = false; }
+    else { player.playVideo(); musicPlaying = true; applyMusicVolumeForPhase(); }
+    updateMusicUI();
+  }
+
+  function updateMusicUI() {
+    playMusicBtn.textContent = musicPlaying ? "⏸ Pause Music" : "▶ Play Music";
+    playMusicBtn.classList.toggle("toggle-on", musicPlaying);
+  }
+
+  // Called by the YouTube IFrame API once it has loaded.
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player("ytplayer", {
+      height: "100%",
+      width: "100%",
+      playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+      events: {
+        onReady: function () {
+          playerReady = true;
+          player.setVolume(targetVolume());
+          if (pendingLoad) { var p = pendingLoad; pendingLoad = null; doLoad(p.parsed, p.play); }
+        },
+        onStateChange: function (e) {
+          if (e.data === YT.PlayerState.PLAYING) { musicPlaying = true; applyMusicVolumeForPhase(); }
+          else if (e.data === YT.PlayerState.PAUSED) { musicPlaying = false; }
+          else if (e.data === YT.PlayerState.ENDED && currentParsed && currentParsed.type === "video") {
+            player.seekTo(0); player.playVideo(); // loop single videos
+          }
+          updateMusicUI();
+        }
+      }
+    });
+  };
+
+  function initMusic() {
+    var savedUrl = "";
+    var savedVol = null;
+    try { savedUrl = localStorage.getItem("pomo_music_url") || ""; } catch (e) {}
+    try { savedVol = localStorage.getItem("pomo_music_vol"); } catch (e) {}
+    if (savedVol !== null && savedVol !== "") volSlider.value = savedVol;
+    var parsed = savedUrl ? parseYouTube(savedUrl) : null;
+    if (savedUrl) musicUrl.value = savedUrl;
+    if (!parsed) parsed = { type: "video", id: DEFAULT_VIDEO };
+    // queue a cue (not autoplay) so the station is ready but silent until the user clicks Play
+    currentParsed = parsed;
+    pendingLoad = { parsed: parsed, play: false };
+    updateMusicUI();
+  }
+
+  // ---- Music events ----
+  loadMusicBtn.addEventListener("click", loadFromInput);
+  musicUrl.addEventListener("keydown", function (e) { if (e.key === "Enter") loadFromInput(); });
+  playMusicBtn.addEventListener("click", toggleMusic);
+  volSlider.addEventListener("input", function () {
+    applyMusicVolumeForPhase();
+    try { localStorage.setItem("pomo_music_vol", volSlider.value); } catch (e) {}
+  });
+  toggleVideoBtn.addEventListener("click", function () {
+    var shown = videoWrap.classList.toggle("show");
+    toggleVideoBtn.textContent = shown ? "Hide video" : "Show video";
+  });
+
+  // ---- Init ----
+  loadSettings();
+  initMusic();
+  remaining = phaseMinutes(phase) * 60;
+  render();
+})();
+</script>
+</body>
+</html>
